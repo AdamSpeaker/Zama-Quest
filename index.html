@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zama Quest</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:'Source Serif 4',Georgia,serif;color:#f4f1e8;background:#173b4f;overflow:hidden}
+#sea{position:fixed;inset:0;width:100%;height:100%}
+.roll{animation:roll linear infinite}.bob{animation:bob ease-in-out infinite alternate}
+@keyframes roll{to{transform:translateX(var(--p))}}
+@keyframes bob{from{transform:translateY(-5px)}to{transform:translateY(7px)}}
+main{position:relative;height:100%;max-width:520px;margin:auto;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 24px);text-align:center}
+.screen{animation:in .5s ease}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+h1{font-size:44px;font-weight:600;margin:4vh 0 8px}
+h2{font-size:23px;font-weight:600;line-height:1.35;margin:20px 0 22px}
+p{line-height:1.5;font-size:17px}
+button{font:inherit;font-size:18px;width:100%;padding:15px 18px;margin-top:11px;border:1px solid #ffffff30;border-radius:14px;background:#0d2a3ad9;color:inherit;cursor:pointer;transition:background .3s,transform .15s}
+button:active{transform:scale(.98)}
+.go{background:#f4f1e8;color:#173b4f;font-weight:600;margin-top:24px}
+.ok{background:#2f7d62}.no{background:#9c4a45}
+.bar{height:6px;background:#ffffff25;border-radius:3px;margin-top:10px}
+.bar i{display:block;height:100%;background:#f2d28b;border-radius:3px;transition:width .5s}
+#mute{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:auto;font-size:15px;padding:8px 14px;z-index:2}
+.screen{background:#ffffff14;border:1px solid #ffffff2e;border-radius:28px;padding:24px 18px;backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 18px 50px #06202e40}
+h1{margin:8px 0 12px;font-size:42px}
+button{background:#ffffff17;border-color:#ffffff38;border-radius:18px}
+button:hover{background:#ffffff26}
+.go{background:#ffffffd9;color:#153a4e}.go:hover{background:#fff}
+.ok,.ok:hover{background:#2f8f6dd9;border-color:#a9efd2}.no,.no:hover{background:#b0524cd9;border-color:#ffc4bd}
+.screen button{animation:in .45s ease backwards}
+.screen button:nth-of-type(2){animation-delay:.07s}.screen button:nth-of-type(3){animation-delay:.14s}.screen button:nth-of-type(4){animation-delay:.21s}
+.bar i{background:linear-gradient(90deg,#9fe0d4,#f6dfa0)}
+#mute{border-radius:30px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<svg id="sea" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice">
+ <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#173b4f"/><stop offset=".7" stop-color="#4d7f8c"/><stop offset="1" stop-color="#e7c9a0"/></linearGradient></defs>
+ <rect width="400" height="620" fill="url(#s)"/>
+ <circle cx="80" cy="540" r="32" fill="#f6dfb0"/>
+ <rect y="600" width="400" height="200" fill="#2a6476"/>
+ <path d="M225 628Q290 580 365 628Z" fill="#d8b987"/>
+ <path d="M265 570h50v40h-50z" fill="#f4ead8"/><path d="M257 573l33-28 33 28z" fill="#a5564a"/>
+ <path d="M284 588h13v22h-13z" fill="#5a4033"/><path d="M270 582h9v9h-9z" fill="#ffd36e"/>
+ <g id="waves"></g>
+</svg>
+<main id="app"></main>
+<button id="mute">Звук: вкл</button>
+<script>
+// Формат: вопрос|правильный|неправильный|неправильный|неправильный
+const Q=`Сколько сур в Коране?|114|110|120|99
+Сколько джузов в Коране?|30|20|40|60
+Какая сура первая в Коране?|Аль-Фатиха|Аль-Бакара|Аль-Аляк|Ан-Нас
+Какая сура последняя в Коране?|Ан-Нас|Аль-Фаляк|Аль-Ихлас|Аль-Каусар
+Какая сура самая длинная?|Аль-Бакара|Али Имран|Ан-Ниса|Аль-Араф
+Какая сура самая короткая?|Аль-Каусар|Аль-Ихлас|Аль-Аср|Ан-Наср
+Сколько аятов в суре «Аль-Фатиха»?|7|5|6|8
+Сколько аятов в суре «Аль-Бакара»?|286|200|255|300
+На каком языке ниспослан Коран?|Арабском|Арамейском|Иврите|Персидском
+Какому пророку ниспослан Коран?|Мухаммаду (с.а.в.)|Мусе (мир ему)|Исе (мир ему)|Ибрахиму (мир ему)
+Через какого ангела передавался Коран?|Джибриля (мир ему)|Микаиля (мир ему)|Исрафиля (мир ему)|Малика (мир ему)
+В каком месяце начал ниспосылаться Коран?|Рамадан|Раджаб|Шаабан|Мухаррам
+Как называется ночь ниспослания Корана?|Ляйлятуль-Кадр|Ляйлятуль-Мирадж|Ночь Арафата|Ночь Ашура
+С какого слова началось ниспослание?|«Читай»|«Скажи»|«Во имя»|«Хвала»
+В какой пещере было первое откровение?|Хира|Саур|Ухуд|Кахф
+Около скольких лет ниспосылался Коран?|23|10|13|40
+Какая сура начинается без басмалы?|Ат-Тауба|Аль-Анфаль|Ясин|Юнус
+В какой суре басмала встречается дважды?|Ан-Намль|Ан-Нахль|Худ|Марьям
+В какой суре находится аят Аль-Курси?|Аль-Бакара|Али Имран|Ясин|Аль-Мульк
+Какая сура названа именем женщины?|Марьям|Ан-Ниса|Аль-Муджадаля|Аль-Мумтахана
+Имя какого пророка чаще всего упоминается в Коране?|Мусы (мир ему)|Ибрахима (мир ему)|Исы (мир ему)|Нуха (мир ему)
+Сколько пророков названо в Коране по имени?|25|12|40|99
+Сколько всего было пророков согласно известному хадису?|124 000|25 000|1 000|313
+Кто был первым пророком?|Адам (мир ему)|Нух (мир ему)|Идрис (мир ему)|Ибрахим (мир ему)
+Кто является последним пророком?|Мухаммад (с.а.в.)|Иса (мир ему)|Яхья (мир ему)|Закария (мир ему)
+Какой пророк построил ковчег?|Нух (мир ему)|Худ (мир ему)|Лут (мир ему)|Салих (мир ему)
+Какого пророка проглотил кит?|Юнуса (мир ему)|Аюба (мир ему)|Ильяса (мир ему)|Юсуфа (мир ему)
+Какой пророк понимал язык птиц?|Сулейман (мир ему)|Юсуф (мир ему)|Айюб (мир ему)|Исхак (мир ему)
+Какому пророку дан Забур (Псалтирь)?|Дауду (мир ему)|Мусе (мир ему)|Исе (мир ему)|Сулейману (мир ему)
+Какому пророку дан Таурат?|Мусе (мир ему)|Дауду (мир ему)|Якубу (мир ему)|Харуну (мир ему)
+Какому пророку дан Инджиль?|Исе (мир ему)|Яхье (мир ему)|Закарии (мир ему)|Мусе (мир ему)
+Кто вместе с Ибрахимом (мир ему) возводил Каабу?|Исмаил (мир ему)|Исхак (мир ему)|Лут (мир ему)|Якуб (мир ему)
+Кто был братом пророка Мусы (мир ему)?|Харун (мир ему)|Хидр (мир ему)|Юша (мир ему)|Шуайб (мир ему)
+Кто увидел во сне 11 звёзд, солнце и луну?|Юсуф (мир ему)|Якуб (мир ему)|Ибрахим (мир ему)|Дауд (мир ему)
+Какого пророка бросили в огонь?|Ибрахима (мир ему)|Мусу (мир ему)|Юнуса (мир ему)|Яхью (мир ему)
+Для какого пророка железо стало мягким?|Дауда (мир ему)|Сулеймана (мир ему)|Нуха (мир ему)|Идриса (мир ему)
+Какой пророк заговорил ещё в колыбели?|Иса (мир ему)|Яхья (мир ему)|Муса (мир ему)|Исмаил (мир ему)
+Чей посох превратился в змею?|Мусы (мир ему)|Харуна (мир ему)|Сулеймана (мир ему)|Нуха (мир ему)
+К какому народу был послан пророк Салих (мир ему)?|Самудянам|Адитам|Мадьянитам|Римлянам
+К какому народу был послан пророк Худ (мир ему)?|Адитам|Самудянам|Мадьянитам|Курайшитам
+Какое чудо было дано народу пророка Салиха (мир ему)?|Верблюдица|Манна|Ковчег|Посох
+Кто из сподвижников назван в Коране по имени?|Зайд (р.а.)|Абу Бакр (р.а.)|Умар (р.а.)|Али (р.а.)
+Что означает название суры «Ан-Нахль»?|Пчёлы|Муравьи|Паук|Пальмы
+Что означает название суры «Аль-Анкабут»?|Паук|Муравей|Пчела|Ворон
+Что означает название суры «Аль-Филь»?|Слон|Верблюд|Конь|Лев
+В какой суре рассказ о юношах в пещере?|Аль-Кахф|Аль-Исра|Марьям|Та Ха
+Какую суру приравнивают к трети Корана?|Аль-Ихлас|Аль-Фатиха|Ясин|Аль-Мульк
+Под каким номером идёт сура «Ясин»?|36|18|55|67
+Под каким номером идёт сура «Ар-Рахман»?|55|36|56|78
+О чём самый длинный аят (2:282)?|О записи долгов|О посте|О наследстве|О хадже`.split('\n').map(l=>l.split('|'));
+
+// Живое море: волны, лодка, облака и блики двигаются каждый кадр
+const NS='http://www.w3.org/2000/svg',box=document.getElementById('waves');
+function el(tag,attr,parent=box){const e=document.createElementNS(NS,tag);for(const k in attr)e.setAttribute(k,attr[k]);parent.append(e);return e}
+const clouds=[[40,90,1,6],[250,190,.7,10],[150,330,.5,4]].map(([x,y,k,v])=>{
+ const g=el('g',{fill:'#fff',opacity:.16});
+ [[0,0,24],[28,-9,31],[58,2,22]].forEach(([cx,cy,r])=>el('circle',{cx,cy,r},g));
+ return{g,x,y,k,v}});
+let boat;
+// [высота, длина волны, размах, цвет, скорость]
+const waves=[[635,110,14,'#3f8da0',28],[672,150,20,'#2f7388',-38],[718,190,24,'#215d73',50],[766,130,19,'#17465c',-64]].map(([y,len,amp,fill,v],i)=>{
+ const path=el('path',{fill,stroke:'#e2fbf7','stroke-opacity':.5,'stroke-width':2});
+ if(i==0){boat=el('g',{});
+  el('path',{d:'M-24 0h48l-10 13h-28Z',fill:'#6b4634'},boat);
+  el('path',{d:'M-2-40V-3h-20Z',fill:'#fbf6ea'},boat);
+  el('path',{d:'M3-33V-3h17Z',fill:'#f2d28b'},boat)}
+ return{path,y,len,amp,v,i}});
+const glints=Array.from({length:14},(_,i)=>el('circle',{cx:(i*97)%400,cy:645+(i*53)%150,r:1.8,fill:'#fff'}));
+const height=(w,x,t)=>w.y+Math.sin((x-w.v*t)*2*Math.PI/w.len)*w.amp+Math.sin(t*1.3+w.i*1.7)*6;
+function frame(ms){
+ const t=ms/1000;
+ waves.forEach(w=>{let d='M-10 900';for(let x=-10;x<=410;x+=10)d+=`L${x} ${height(w,x,t).toFixed(1)}`;w.path.setAttribute('d',d+'V900Z')});
+ const x=(t*14+90)%480-40,w=waves[0],tilt=Math.atan((height(w,x+15,t)-height(w,x-15,t))/30)*57.3;
+ boat.setAttribute('transform',`translate(${x} ${height(w,x,t)-9}) rotate(${tilt})`);
+ clouds.forEach(c=>c.g.setAttribute('transform',`translate(${(c.x+t*c.v)%520-80} ${c.y}) scale(${c.k})`));
+ glints.forEach((g,i)=>g.setAttribute('opacity',Math.max(0,Math.sin(t*2+i*2.1))*.7));
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand()}
+const app=document.getElementById('app'),mute=document.getElementById('mute');
+let order,n,ac,out,best=0;
+try{best=+localStorage.zq||0}catch(e){}
+
+function audio(){
+ if(ac){ac.resume();return}
+ const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ ac=new C();out=ac.createGain();out.connect(ac.destination);
+}
+function beep(freq,delay=0){
+ if(!ac)return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+ o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.06,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+ o.connect(g).connect(out);o.start(t);o.stop(t+.2);
+}
+document.addEventListener('pointerdown',audio);
+let on=true;
+mute.onclick=()=>{audio();on=!on;if(out)out.gain.value=on?1:0;mute.textContent='Звук: '+(on?'вкл':'выкл')};
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function screen(html){app.innerHTML='<div class="screen">'+html+'</div>';app.scrollTop=0}
+function btn(text,fn,cls){const b=document.createElement('button');b.textContent=text;if(cls)b.className=cls;b.onclick=()=>{audio();beep(520);fn(b)};app.firstChild.append(b);return b}
+
+function home(){
+ screen(`<h1>Zama Quest</h1><p>«50 вопросов по Корану»<br>Одна ошибка, и путь начинается заново.</p>${best?`<p>Лучший результат: ${best}</p>`:''}`);
+ btn('Играть',start,'go');
+}
+function start(){order=shuffle(Q);n=0;ask()}
+function ask(){
+ const [q,right,...wrong]=order[n];
+ screen(`<p>Вопрос ${n+1} из ${Q.length}</p><div class="bar"><i style="width:${n/Q.length*100}%"></i></div><h2>${q}</h2>`);
+ let locked=false;const all=[];
+ shuffle([right,...wrong]).forEach(t=>all.push(btn(t,b=>{
+  if(locked)return;locked=true;
+  const win=t===right;
+  b.className=win?'ok':'no';
+  all.find(x=>x.textContent===right).className='ok';
+  if(win){beep(660,.08);beep(880,.18);n++;best=Math.max(best,n);try{localStorage.zq=best}catch(e){}}
+  else{beep(220,.08);beep(165,.22)}
+  if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred(win?'success':'error');
+  setTimeout(()=>!win?lose(right):n<Q.length?ask():won(),win?800:1700);
+ })));
+}
+function lose(right){
+ screen(`<h1>Ошибка</h1><p>Правильный ответ: ${right}</p><p>Пройдено вопросов: ${n} из ${Q.length}</p>`);
+ btn('Начать заново',start,'go');
+}
+function won(){
+ screen(`<h1>МашаАллах!</h1><p>Вы ответили верно на все ${Q.length} вопросов.</p>`);
+ btn('Играть ещё раз',start,'go');btn('На главную',home);
+}
+home();
+</script>
+</body>
+</html>
